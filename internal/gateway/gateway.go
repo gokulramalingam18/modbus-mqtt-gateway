@@ -23,6 +23,10 @@ type Config struct {
 	Register uint16        // register holding the temperature
 	Scale    float64       // register units per degree Celsius, e.g. 10 for 0.1 C
 	Interval time.Duration // poll interval
+
+	// OnReading, if set, is called with each successful reading (for example to
+	// keep the latest value for an HTTP endpoint).
+	OnReading func(Reading)
 }
 
 type Reading struct {
@@ -41,7 +45,11 @@ func Poll(r Reader, p Publisher, cfg Config, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	payload, err := json.Marshal(Reading{Timestamp: now.UTC(), TemperatureC: Convert(regs[0], cfg.Scale)})
+	reading := Reading{Timestamp: now.UTC(), TemperatureC: Convert(regs[0], cfg.Scale)}
+	if cfg.OnReading != nil {
+		cfg.OnReading(reading)
+	}
+	payload, err := json.Marshal(reading)
 	if err != nil {
 		return err
 	}
