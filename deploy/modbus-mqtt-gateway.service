@@ -1,0 +1,19 @@
+[Unit]
+Description=Modbus TCP to MQTT gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/gateway
+EnvironmentFile=-/etc/modbus-mqtt-gateway.env
+Restart=always
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

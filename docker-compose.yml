@@ -1,0 +1,31 @@
+# One-command demo: simulated sensor -> gateway -> Mosquitto broker.
+#   docker compose up --build
+#   docker run --rm --network modbus-mqtt-gateway_default eclipse-mosquitto:2 mosquitto_sub -h mosquitto -t 'site/demo/#' -v
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./deploy/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "1883:1883"
+    restart: unless-stopped
+
+  sensorsim:
+    build:
+      context: .
+      target: sensorsim
+    command: ["-listen", "0.0.0.0:5020"]
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      target: gateway
+    environment:
+      MODBUS_ADDR: sensorsim:5020
+      MQTT_ADDR: mosquitto:1883
+      MQTT_TOPIC: site/demo/temperature
+    depends_on:
+      - mosquitto
+      - sensorsim
+    restart: unless-stopped
