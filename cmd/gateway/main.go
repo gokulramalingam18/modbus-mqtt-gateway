@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gokulramalingam/modbus-mqtt-gateway/internal/api"
+	"github.com/gokulramalingam/modbus-mqtt-gateway/internal/buffer"
 	"github.com/gokulramalingam/modbus-mqtt-gateway/internal/gateway"
 	"github.com/gokulramalingam/modbus-mqtt-gateway/internal/modbus"
 	"github.com/gokulramalingam/modbus-mqtt-gateway/internal/mqtt"
@@ -33,6 +34,7 @@ func main() {
 	register := flag.Uint("register", 0, "Modbus register holding the temperature")
 	scale := flag.Float64("scale", 10, "register units per degree Celsius")
 	httpAddr := flag.String("http", env("HTTP_ADDR", ":8080"), "HTTP listen address for /healthz and /latest")
+	bufferSize := flag.Int("buffer", 1000, "max readings to keep while the broker is down (0 disables)")
 	flag.Parse()
 
 	if *scale <= 0 {
@@ -48,6 +50,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var pub gateway.Publisher = p
+	if *bufferSize > 0 {
+		pub = buffer.New(p, *bufferSize)
+	}
+
 	store := &api.Store{}
 	srv := &http.Server{Addr: *httpAddr, Handler: api.Handler(store)}
 	go func() {
@@ -56,8 +63,8 @@ func main() {
 		}
 	}()
 
-	slog.Info("gateway started", "modbus", *modbusAddr, "mqtt", *mqttAddr, "topic", *topic, "http", *httpAddr)
-	gateway.Run(ctx, r, p, gateway.Config{
+	slog.Info("gateway started", "modbus", *modbusAddr, "mqtt", *mqttAddr, "topic", *topic, "http", *httpAddr, "buffer", *bufferSize)
+	gateway.Run(ctx, r, pub, gateway.Config{
 		Topic:     *topic,
 		Register:  uint16(*register),
 		Scale:     *scale,
